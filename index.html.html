@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caiet de Vacanță - Matematică Clasa a VII-a</title>
+    
+    <!-- Tailwind CSS pentru design premium modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Firebase SDK (Compat v9/v10 pentru integrare sigură în HTML) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .math-symbol {
+            font-family: monospace;
+            font-weight: bold;
+            color: #1d4ed8;
+            background-color: #eff6ff;
+            padding: 0.125rem 0.375rem;
+            border-radius: 0.25rem;
+            border: 1px solid #dbeafe;
+            font-size: 1.125rem;
+            display: inline-block;
+            margin: 0 0.125rem;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+    <!-- Containerul principal unde randăm ecranele -->
+    <div id="app-container"></div>
+
+    <script>
+        // --- CONFIGURAȚIE FIREBASE ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : {
+                apiKey: "",
+                authDomain: "caiet-vacanta-mate7.firebaseapp.com",
+                projectId: "caiet-vacanta-mate7",
+                storageBucket: "caiet-vacanta-mate7.appspot.com",
+                messagingSenderId: "",
+                appId: ""
+            };
+
+        // Inițializare Firebase cu tratare de erori (dacă nu e configurat sau nu e internet, aplicația nu crapă)
+        let auth = null;
+        let db = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'caiet-vacanta-mate7';
+
+        try {
+            firebase.initializeApp(firebaseConfig);
+            auth = firebase.auth();
+            db = firebase.firestore();
+            
+            // Autentificare anonimă automată
+            auth.onAuthStateChanged((user) => {
+                if (!user) {
+                    auth.signInAnonymously().catch(err => console.warn("Firebase Auth offline/ignorat:", err));
+                }
+            });
+        } catch (e) {
+            console.warn("Firebase nu s-a putut inițializa (mod offline activ):", e);
+        }
+
+        // --- ICONIȚE SVG INLINE (Redate direct ca text HTML) ---
+        const Icons = {
+            Calculator: `<svg class="w-8 h-8 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2" /><line x1="9" y1="9" x2="15" y2="9" /><line x1="9" y1="13" x2="15" y2="13" /><line x1="9" y1="17" x2="15" y2="17" /><line x1="12" y1="6" x2="12" y2="18" /></svg>`,
+            PenTool: `<svg class="w-8 h-8 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>`,
+            Sliders: `<svg class="w-8 h-8 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg>`,
+            BookOpen: `<svg class="w-8 h-8 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg>`,
+            GitCommit: `<svg class="w-8 h-8 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4" /><line x1="1.05" y1="12" x2="8" y2="12" /><line x1="16" y1="12" x2="22.95" y2="12" /></svg>`,
+            Compass: `<svg class="w-8 h-8 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></svg>`,
+            Award: `<svg class="w-8 h-8 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7" /><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" /></svg>`,
+            User: `<svg class="w-5 h-5 inline-block text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>`,
+            Lock: `<svg class="w-3.5 h-3.5 inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>`,
+            ArrowLeft: `<svg class="w-5 h-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>`,
+            RefreshCw: `<svg class="w-5 h-5 inline-block mr-2 animate-spin text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>`,
+            ChevronRight: `<svg class="w-5 h-5 inline-block ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6" /></svg>`,
+            CheckCircle: `<svg class="w-5 h-5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>`,
+            GraduationCap: `<svg class="w-16 h-16 mx-auto mb-4 text-yellow-300 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z" /><path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5" /></svg>`
+        };
+
+        // --- DATELE MATEMATICE ---
+        const QUIZ_DATA = {
+            algebra_radicali: {
+                icon: Icons.Calculator,
+                title: "1. Radicali și Modul",
+                description: "Evaluare: Rădăcina pătrată, scoaterea/introducerea factorilor, operații cu radicali și modulul.",
+                questions: [
+                    { id: 'r1', text: "Care este valoarea calculului: $√144 + √25$ ?", options: ["$13$", "$17$", "$169$", "$139$"], correct: 1 },
+                    { id: 'r2', text: "Calculați valoarea modulului: $|-15| - |-5|$", options: ["$-20$", "$-10$", "$10$", "$20$"], correct: 2 },
+                    { id: 'r3', text: "Simplificați și adunați termenii asemenea: $2√3 + 5√3 - 4√3$", options: ["$3√3$", "$11√3$", "$√3$", "$2√3$"], correct: 0 },
+                    { id: 'r4', text: "Scoateți factorii de sub radical pentru numărul: $√72$", options: ["$3√8$", "$2√6$", "$36√2$", "$6√2$"], correct: 3 },
+                    { id: 'r5', text: "Comparați numerele reale $a = 3√2$ și $b = 2√3$. Care afirmație este corectă?", options: ["$a < b$", "$a > b$", "$a = b$", "$a + b = 5$"], correct: 1 },
+                    { id: 'r6', text: "Care este media aritmetică a numerelor reale $a = 4$ și $b = 16$?", options: ["$10$", "$8$", "$20$", "$12$"], correct: 0 },
+                    { id: 'r7', text: "Care este media geometrică (proporțională) a acelorași două numere, $a = 4$ și $b = 16$?", options: ["$10$", "$8$", "$√10$", "$64$"], correct: 1 },
+                    { id: 'r8', text: "Determinați partea întreagă a numărului real $√15$.", options: ["$2$", "$3$", "$4$", "$15$"], correct: 1 },
+                    { id: 'r9', text: "Efectuați înmulțirea de radicali: $√2 · √8$", options: ["$√10$", "$16$", "$4$", "$4√2$"], correct: 2 },
+                    { id: 'r10', text: "Raționalizați numitorul fracției: $6 / √3$", options: ["$2√3$", "$6√3$", "$3√3$", "$2$"], correct: 0 }
+                ]
+            },
+            algebra_formule: {
+                icon: Icons.PenTool,
+                title: "2. Formule de calcul prescurtat (cu radicali)",
+                description: "Evaluare: Pătratul binomului și diferența de pătrate aplicate exclusiv pe numere cu radicali.",
+                questions: [
+                    { id: 'f1', text: "Calculați pătratul binomului: $(√3 + 1)²$", options: ["$3 + 1 = 4$", "$4 + 2√3$", "$3 + 2√3$", "$4 + √3$"], correct: 1 },
+                    { id: 'f2', text: "Efectuați produsul sumei cu diferența: $(√7 - 1)(√7 + 1)$", options: ["$6$", "$8$", "$7√7$", "$48$"], correct: 0 },
+                    { id: 'f3', text: "Calculați pătratul binomului cu diferență: $(√5 - √2)²$", options: ["$3$", "$7 - 2√10$", "$7 - √10$", "$3 - 2√10$"], correct: 1 },
+                    { id: 'f4', text: "Dezvoltați folosind formula de calcul prescurtat: $(2 + √3)²$", options: ["$7 + 4√3$", "$7 + 2√3$", "$4 + 3 = 7$", "$5 + 4√3$"], correct: 0 },
+                    { id: 'f5', text: "Calculați produsul: $(2√2 - 3)(2√2 + 3)$", options: ["$-1$", "$1$", "$8$", "$5$"], correct: 0 },
+                    { id: 'f6', text: "Efectuați calculul combinat: $(√6 + √2)² - 2√12$", options: ["$8$", "$12$", "$8 - 2√12$", "$4$"], correct: 0 },
+                    { id: 'f7', text: "Restrângeți sub formă de pătrat perfect expresia: $5 + 2√6$", options: ["$(√5 + 1)²$", "$(√3 + √2)²$", "$(√6 - 1)²$", "$(√4 + √2)²$"], correct: 1 },
+                    { id: 'f8', text: "Calculați pătratul diferenței: $(√10 - 3)²$", options: ["$1$", "$19 - 6√10$", "$19 - 3√10$", "$13 - 6√10$"], correct: 1 },
+                    { id: 'f9', text: "Calculați valoarea expresiei: $(√5 + 2)(√5 - 2)$", options: ["$1$", "$3$", "$5$", "$9$"], correct: 0 },
+                    { id: 'f10', text: "Efectuați: $(√11 - √7)(√11 + √7)$", options: ["$18$", "$4$", "$4√11$", "$121 - 49$"], correct: 1 }
+                ]
+            },
+            algebra_ecuatii: {
+                icon: Icons.Sliders,
+                title: "3. Ecuații, Sisteme și Probleme",
+                description: "Evaluare: Ecuații de gradul I, sisteme de ecuații și probleme de modelare matematică.",
+                questions: [
+                    { id: 'e1', text: "Rezolvați ecuația în mulțimea numerelor reale: $3x - 7 = 8$. Cât este $x$?", options: ["$x = 3$", "$x = 5$", "$x = 15$", "$x = 6$"], correct: 1 },
+                    { id: 'e2', text: "Determinați soluțiile reale ale ecuației de gradul II: $x² = 25$", options: ["$x = 5$", "$x = -5$", "$x ∈ {-5, 5}$", "$x ∈ {0, 25}$"], correct: 2 },
+                    { id: 'e3', text: "Rezolvați sistemul: { $x + y = 10$ și $x - y = 4$ }. Soluția pereche $(x, y)$ este:", options: ["$(7, 3)$", "$(6, 4)$", "$(5, 5)$", "$(8, 2)$"], correct: 0 },
+                    { id: 'e4', text: "Aflați soluția sistemului: { $2x + y = 8$ și $x - y = 1$ }", options: ["$(4, 0)$", "$(2, 4)$", "$(3, 2)$", "$(5, -2)$"], correct: 2 },
+                    { id: 'e5', text: "Suma a două numere este $25$ și diferența lor este $5$. Care sunt cele două numere?", options: ["$12$ și $13$", "$20$ și $5$", "$15$ și $10$", "$18$ și $7$"], correct: 2 },
+                    { id: 'e6', text: "Într-un bloc sunt în total $10$ apartamente cu $2$ sau $3$ camere, însumând $24$ de camere. Câte apartamente au $3$ camere?", options: ["$2$ apartamente", "$4$ apartamente", "$6$ apartamente", "$8$ apartamente"], correct: 1 },
+                    { id: 'e7', text: "Aflați valoarea lui $x$ din ecuația: $2(x - 3) = 14$", options: ["$x = 10$", "$x = 7$", "$x = 5$", "$x = 13$"], correct: 0 },
+                    { id: 'e8', text: "Un tată are $40$ de ani, iar fiul său are $10$ ani. Peste câți ani vârsta tatălui va fi de exact $3$ ori mai mare decât a fiului?", options: ["Peste $10$ ani", "Peste $5$ ani", "Peste $15$ ani", "Peste $3$ ani"], correct: 1 },
+                    { id: 'e9', text: "Aflați numărul real $x$ din ecuația cu fracție: $(2x - 1) / 3 = 5$", options: ["$x = 7$", "$x = 8$", "$x = 16$", "$x = 9$"], correct: 1 },
+                    { id: 'e10', text: "Rezolvați sistemul: { $3x - y = 5$ și $x + y = 3$ }. Care este soluția?", options: ["$(1, 2)$", "$(2, 1)$", "$(3, 0)$", "$(0, 3)$"], correct: 1 }
+                ]
+            },
+            geometrie_patrulatere: {
+                icon: Icons.BookOpen,
+                title: "4. Geometrie: Patrulatere",
+                description: "Evaluare: Proprietățile paralelogramului, rombului, dreptunghiului, pătratului și trapezului.",
+                questions: [
+                    { id: 'g1', text: "Care este suma măsurilor unghiurilor interioare ale unui patrulater convex?", options: ["$180°$", "$360°$", "$540°$", "$90°$"], correct: 1 },
+                    { id: 'g2', text: "Într-un paralelogram $ABCD$, măsura unghiului $A$ este de $60°$. Care este măsura unghiului alăturat $B$?", options: ["$60°$", "$120°$", "$90°$", "$180°$"], correct: 1 },
+                    { id: 'g3', text: "Ce proprietate caracterizează în mod specific diagonalele unui dreptunghi?", options: ["Sunt perpendiculare", "Sunt egale (congruente)", "Sunt bisectoarele unghiurilor", "Nu se înjumătățesc"], correct: 1 },
+                    { id: 'g4', text: "Care este aria unui romb care are diagonalele de $6 cm$ și $8 cm$?", options: ["$48 cm²$", "$24 cm²$", "$14 cm²$", "$10 cm²$"], correct: 1 },
+                    { id: 'g5', text: "Un trapez are lungimile bazelor de $12 cm$ și $8 cm$. Cât are linia sa mijlocie?", options: ["$10 cm$", "$20 cm$", "$4 cm$", "$9 cm$"], correct: 0 },
+                    { id: 'g6', text: "Un pătrat are perimetrul de $24 cm$. Care este aria sa?", options: ["$24 cm²$", "$16 cm²$", "$36 cm²$", "$48 cm²$"], correct: 2 },
+                    { id: 'g7', text: "Într-un trapez dreptunghic, un unghi ascuțit are măsura de $45°$. Dacă înălțimea este de $6 cm$, care este lungimea proiecției laturii neparalele pe baza mare?", options: ["$3 cm$", "$6 cm$", "$12 cm$", "$6√2 cm$"], correct: 1 },
+                    { id: 'g8', text: "Aflați aria unui paralelogram cu o latură de $8 cm$ și înălțimea corespunzătoare ei de $5 cm$.", options: ["$40 cm²$", "$20 cm²$", "$13 cm²$", "$26 cm²$"], correct: 0 },
+                    { id: 'g9', text: "Un romb care are un unghi drept devine:", options: ["un simplu paralelogram", "un dreptunghi nepătrat", "un pătrat", "un trapez"], correct: 2 },
+                    { id: 'g10', text: "Într-un trapez cu bazele $B = 14 cm$ și $b = 6 cm$, lungimea segmentului ce unește mijloacele diagonalelor este:", options: ["$4 cm$", "$8 cm$", "$10 cm$", "$2 cm$"], correct: 0 }
+                ]
+            },
+            geometrie_asemanare: {
+                icon: Icons.GitCommit,
+                title: "5. Asemănare, Teorema lui Thales și TFA",
+                description: "Evaluare: Rapoarte de segmente, Teorema lui Thales, Teorema Fundamentală a Asemănării și cazuri de asemănare.",
+                questions: [
+                    { id: 'as1', text: "Dacă în triunghiul $ABC$ avem o paralelă $MN || BC$ ($M ∈ AB, N ∈ AC$), atunci conform Teoremei lui Thales raportul $AM/MB$ este întotdeauna egal cu:", options: ["$AN/NC$", "$MN/BC$", "$AN/AC$", "$AM/AC$"], correct: 0 },
+                    { id: 'as2', text: "În triunghiul $ABC$, dreapta $DE || BC$ ($D ∈ AB, E ∈ AC$). Dacă $AD = 3 cm$, $DB = 6 cm$ și $AE = 2 cm$, aflați lungimea segmentului $EC$.", options: ["$3 cm$", "$4 cm$", "$5 cm$", "$1 cm$"], correct: 1 },
+                    { id: 'as3', text: "Teorema Fundamentală a Asemănării (TFA) afirmă că o paralelă la una dintre laturile unui triunghi determină cu celelalte două laturi:", options: ["un triunghi dreptunghic", "un triunghi asemenea cu cel inițial", "un triunghi congruent cu cel inițial", "un triunghi echilateral"], correct: 1 },
+                    { id: 'as4', text: "Cazul 1 (U.U. - Unghi-Unghi) de asemănare a două triunghiuri afirma că două triunghiuri sunt asemenea dacă au:", options: ["două laturi egale", "două unghiuri respectiv congruente", "toate unghiurile drepte", "raportul ariilor egal cu 2"], correct: 1 },
+                    { id: 'as5', text: "Cazul 2 (L.U.L. - Latură-Unghi-Latură) de asemănare cere ca cele două triunghiuri să aibă:", options: ["două laturi congruente și un unghi drept", "două laturi respectiv proporționale și unghiurile dintre ele congruente", "toate unghiurile congruente", "două laturi egale și două unghiuri egale"], correct: 1 },
+                    { id: 'as6', text: "Dacă raportul de asemănare a două triunghiuri asemenea este $k = 3$, care este raportul ariilor lor?", options: ["$3$", "$6$", "$9$", "$√3$"], correct: 2 },
+                    { id: 'as7', text: "Dacă raportul de asemănare a două triunghiuri asemenea este $k = 2$, raportul perimetrelor lor este:", options: ["$2$", "$4$", "$1$", "$8$"], correct: 0 },
+                    { id: 'as8', text: "În triunghiul $ABC$, dreapta $DE || BC$ ($D ∈ AB, E ∈ AC$). Dacă raportul $AD / AB = 1/3$ și latura $AC = 15 cm$, aflați lungimea segmentului $AE$.", options: ["$3 cm$", "$5 cm$", "$10 cm$", "$7.5 cm$"], correct: 1 },
+                    { id: 'as9', text: "Într-un trapez $ABCD$ cu bazele $AB || CD$, diagonalele se intersectează în punctul $O$. Triunghiurile $AOB$ și $COD$ sunt întotdeauna:", options: ["congruente", "asemenea", "dreptunghice", "echilaterale"], correct: 1 },
+                    { id: 'as10', text: "Cazul 3 (L.L.L. - Latură-Latură-Latură) de asemănare a două triunghiuri afirmă că acestea sunt asemenea dacă:", options: ["au toate laturile egale cu $10 cm$", "toate cele trei laturi sunt respectiv proporționale", "au aceleași înălțimi", "laturile lor sunt paralele"], correct: 1 }
+                ]
+            },
+            geometrie_cerc: {
+                icon: Icons.Compass,
+                title: "6. Geometrie: Cercul",
+                description: "Evaluare: Elemente în cerc, unghiuri, lungime, arie și drepte tangente.",
+                questions: [
+                    { id: 'c1', text: "Dacă baza sau raza unui cerc este de $6 cm$, care este lungimea diametrului său?", options: ["$3 cm$", "$12 cm$", "$36π cm$", "$12π cm$"], correct: 1 },
+                    { id: 'c2', text: "Calculați lungimea unui cerc cu raza de $5 cm$ (exprimată în funcție de $π$).", options: ["$5π cm$", "$10π cm$", "$25π cm$", "$10 cm$"], correct: 1 },
+                    { id: 'c3', text: "Calculați aria discului (cercului) care are o rază de $4 cm$.", options: ["$8π cm²$", "$16π cm²$", "$16 cm²$", "$4π cm²$"], correct: 1 },
+                    { id: 'c4', text: "Care este măsura în grade a unui cerc complet?", options: ["$180°$", "$90°$", "$360°$", "$720°$"], correct: 2 },
+                    { id: 'c5', text: "Un unghi înscris într-un cerc care are laturile pe un semicerc are măsura de:", options: ["$45°$", "$90°$", "$180°$", "$60°$"], correct: 1 },
+                    { id: 'c6', text: "Dacă un unghi la centru are măsura de $60°$, care este măsura arcului mic cuprins între laturile sale?", options: ["$30°$", "$60°$", "$120°$", "$90°$"], correct: 1 },
+                    { id: 'c7', text: "Un unghi înscris în cerc subîntinde un arc de $80°$. Care este măsura acestui unghi înscris?", options: ["$160°$", "$80°$", "$40°$", "$90°$"], correct: 2 },
+                    { id: 'c8', text: "Dreapta tangentă la un cerc este o dreaptă care este întotdeauna perpendiculară pe raza cercului în:", options: ["centrul cercului", "punctul de tangență (contact)", "mijlocul razei", "orice punct din exterior"], correct: 1 },
+                    { id: 'c9', text: "Distanța de la centrul unui cerc de rază $R = 5 cm$ la o dreaptă secantă este:", options: ["egală cu $5 cm$", "mai mare decât $5 cm$", "mai mică decât $5 cm$", "egală cu $0$"], correct: 2 },
+                    { id: 'c10', text: "Un triangular echilateral este înscris într-un cerc. Care este măsura arcului mic delimitat de două dintre vârfurile sale?", options: ["$120°$", "$60°$", "$180°$", "$240°$"], correct: 0 }
+                ]
+            },
+            geometrie_metrice: {
+                icon: Icons.Award,
+                title: "7. Relații Metrice în Triunghiul Dreptunghic",
+                description: "Evaluare: Teorema lui Pitagora, teorema înălțimii, a catetei și funcții trigonometrice.",
+                questions: [
+                    { id: 'm1', text: "Într-un triunghi dreptunghic, lungimile catetelor sunt de $6 cm$ și $8 cm$. Lungimea ipotenuzei este:", options: ["$14 cm$", "$10 cm$", "$100 cm$", "$12 cm$"], correct: 1 },
+                    { id: 'm2', text: "Care este expresia corectă a Teoremei lui Pitagora într-un triunghi dreptunghic de ipotenuză $ip$ și catete $c1$, $c2$?", options: ["$ip = c1 + c2$", "$ip² = c1² + c2²$", "$c1² = ip² + c2²$", "$ip² = c1² - c2²$"], correct: 1 },
+                    { id: 'm3', text: "Proiecțiile catetelor pe ipotenuză au lungimile de $2 cm$ și $8 cm$. Înălțimea corespunzătoare ipotenuzei are lungimea:", options: ["$16 cm$", "$10 cm$", "$4 cm$", "$6 cm$"], correct: 2 },
+                    { id: 'm4', text: "Teorema catetei precizează că lungimea unei catete este media geometrică între lungimea ipotenuzei și:", options: ["cealaltă catetă", "proiecția acestei catete pe ipotenuză", "înălțimea corespunzătoare ipotenuzei", "jumătatea ipotenuzei"], correct: 1 },
+                    { id: 'm5', text: "Într-un triunghi dreptunghic cu un unghi de $30°$, cateta opusă acestui unghi are o lungime egală cu:", options: ["jumătate din lungimea ipotenuzei", "dublul lungimii ipotenuzei", "ipotenuza înmulțită cu $√3$", "jumătate din cealaltă catetă"], correct: 0 },
+                    { id: 'm6', text: "Un triunghi dreptunghic isoscel are catetele de lungime $5 cm$. Lungimea ipotenuzei sale este:", options: ["$10 cm$", "$5√2 cm$", "$25 cm$", "$5√3 cm$"], correct: 1 },
+                    { id: 'm7', text: "Înălțimea unui triunghi echilateral care are latura de $6 cm$ este de:", options: ["$3 cm$", "$3√3 cm$", "$6√3 cm$", "$3√2 cm$"], correct: 1 },
+                    { id: 'm8', text: "Diagonala unui pătrat care are latura de $8 cm$ are lungimea egală cu:", options: ["$8√2 cm$", "$16 cm$", "$8√3 cm$", "$64 cm$"], correct: 0 },
+                    { id: 'm9', text: "Dacă lungimile laturilor unui triunghi sunt $5 cm$, $12 cm$ și $13 cm$, atunci triunghiul este:", options: ["oarecare", "isoscel netrunghiular", "dreptunghic", "echilateral"], correct: 2 },
+                    { id: 'm10', text: "Valoarea raportului trigonometric pentru $\\sin(30°)$ este:", options: ["$1/2$", "$√3 / 2$", "$√2 / 2$", "$1$"], correct: 0 }
+                ]
+            }
+        };
+
+        // --- STAREA GLOBALA A APLICATIEI ---
+        let state = {
+            studentName: localStorage.getItem('mate_student_name') || "",
+            hasStarted: !!localStorage.getItem('mate_student_name'),
+            activeChapter: null,
+            isTeacherMode: false,
+            currentQuestionIndex: 0,
+            selectedAnswers: {}, // { questionIndex: optionIndex }
+            showResults: false,
+            progress: JSON.parse(localStorage.getItem('mate_progress') || "{}") // { chapterId: score_percentage }
+        };
+
+        // --- FORMATATOR TEXT UNICODE ---
+        function formatText(text) {
+            if (!text) return "";
+            const parts = text.split('$');
+            return parts.map((part, index) => {
+                if (index % 2 === 1) {
+                    return `<span class="math-symbol">${part}</span>`;
+                }
+                return part;
+            }).join('');
+        }
+
+        // --- RANDAREA ECRANELOR (Rulare pură HTML/DOM) ---
+        function updateUI() {
+            const container = document.getElementById('app-container');
+
+            if (state.isTeacherMode) {
+                renderTeacherDashboard(container);
+                return;
+            }
+
+            if (!state.hasStarted) {
+                renderStartScreen(container);
+                return;
+            }
+
+            if (state.activeChapter) {
+                renderQuizScreen(container);
+                return;
+            }
+
+            renderMenuScreen(container);
+        }
+
+        // --- 1. ECRAN DE START (Login Nume Elev) ---
+        function renderStartScreen(container) {
+            container.innerHTML = `
+                <div class="min-h-screen bg-gradient-to-br from-indigo-50 via-blue-50 to-emerald-50 flex items-center justify-center p-4">
+                    <div class="bg-white max-w-lg w-full rounded-3xl shadow-xl overflow-hidden border border-blue-100 transition-all">
+                        <div class="bg-gradient-to-r from-blue-600 to-indigo-600 p-8 text-center text-white relative">
+                            ${Icons.GraduationCap}
+                            <h1 class="text-3xl font-extrabold mb-2 tracking-tight">Caiet de Vacanță</h1>
+                            <p class="text-blue-100 max-w-sm mx-auto">Să recapitulăm materia clasei a VII-a prin exerciții interactive de matematică!</p>
+                            <div class="absolute top-4 right-4 bg-white/20 px-2.5 py-0.5 rounded-full text-xs font-bold">Clasa VII</div>
+                        </div>
+                        
+                        <div class="p-8">
+                            <form id="start-form" class="space-y-6">
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-2">
+                                        Numele și Prenumele Elevului:
+                                    </label>
+                                    <div class="relative">
+                                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                            ${Icons.User}
+                                        </div>
+                                        <input
+                                            type="text"
+                                            id="student-name-input"
+                                            required
+                                            class="pl-10 w-full border-2 border-slate-200 rounded-xl py-3.5 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all text-lg"
+                                            placeholder="Ex: Popescu Mihai"
+                                            value="${state.studentName}"
+                                        />
+                                    </div>
+                                </div>
+                                
+                                <button 
+                                    type="submit"
+                                    class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 transition-all transform hover:-translate-y-0.5 flex justify-center items-center gap-2"
+                                >
+                                    Începe Recapitularea
+                                    ${Icons.ChevronRight}
+                                </button>
+                            </form>
+                        </div>
+                        
+                        <div class="bg-slate-50 p-4 text-center border-t border-slate-100">
+                            <button 
+                                id="btn-to-teacher"
+                                class="text-xs text-slate-400 hover:text-slate-600 flex items-center justify-center gap-1 mx-auto transition-colors font-medium"
+                            >
+                                ${Icons.Lock} Acces Profesor (Rezultate în timp real)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('start-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('student-name-input').value.trim();
+                if (name.length > 2) {
+                    state.studentName = name;
+                    state.hasStarted = true;
+                    localStorage.setItem('mate_student_name', name);
+                    
+                    // Sincronizare progres inițial din Firebase dacă există deja
+                    fetchStudentProgressFromCloud(name);
+                    updateUI();
+                }
+            });
+
+            document.getElementById('btn-to-teacher').addEventListener('click', () => {
+                state.isTeacherMode = true;
+                updateUI();
+            });
+        }
+
+        // --- 2. ECRAN MENIU CAPITOLE ---
+        function renderMenuScreen(container) {
+            const completedCount = Object.keys(state.progress).length;
+            const totalCount = Object.keys(QUIZ_DATA).length;
+            const globalProgressPercent = Math.round((completedCount / totalCount) * 100);
+
+            let chaptersHtml = "";
+            Object.entries(QUIZ_DATA).forEach(([key, data]) => {
+                const isCompleted = state.progress[key] !== undefined;
+                const score = state.progress[key];
+
+                chaptersHtml += `
+                    <div 
+                        data-chapter="${key}"
+                        class="chapter-card group bg-white p-6 rounded-3xl shadow-sm border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all cursor-pointer relative overflow-hidden"
+                    >
+                        <div class="flex items-start gap-4">
+                            <div class="p-4 rounded-2xl transition-colors ${isCompleted ? 'bg-emerald-50' : 'bg-blue-50'}">
+                                ${data.icon}
+                            </div>
+                            <div class="flex-1 z-10">
+                                <h3 class="text-lg font-bold text-slate-800 group-hover:text-blue-600 transition-colors">
+                                    ${data.title}
+                                </h3>
+                                <p class="text-sm text-slate-500 mt-1 mb-4 leading-relaxed">
+                                    ${data.description}
+                                </p>
+                                
+                                <div class="flex items-center justify-between">
+                                    ${isCompleted ? `
+                                        <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 text-sm font-bold rounded-lg border border-emerald-100">
+                                            ${Icons.CheckCircle} 
+                                            Nota: ${score / 10 === 0 ? 1 : score / 10} / 10 (${score}%)
+                                        </div>
+                                    ` : `
+                                        <div class="inline-flex items-center gap-1 text-sm font-bold text-blue-600 group-hover:translate-x-1 transition-transform">
+                                            Începe testul (10 întrebări) ${Icons.ChevronRight}
+                                        </div>
+                                    `}
+                                    <span class="text-xs text-slate-400 font-semibold">10 exerciții</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = `
+                <div class="min-h-screen bg-slate-50 p-4 md:p-8">
+                    <div class="max-w-6xl mx-auto">
+                        
+                        <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4 bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
+                            <div>
+                                <div class="text-xs font-bold text-blue-600 tracking-wider uppercase mb-1">Caiet de recapitulare activ</div>
+                                <h1 class="text-2xl md:text-3xl font-extrabold text-slate-800">Salut, ${state.studentName}! 👋</h1>
+                                <p class="text-slate-500 mt-1">Fiecare modul conține un set complet de 10 exerciții grilă pentru autoevaluare.</p>
+                            </div>
+                            
+                            <div class="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-4 flex items-center gap-4 min-w-[240px]">
+                                <div class="flex-1">
+                                    <div class="flex justify-between text-sm font-bold text-blue-900 mb-1.5">
+                                        <span>Progres Caiet Vacanță</span>
+                                        <span id="global-percent-label">${globalProgressPercent}%</span>
+                                    </div>
+                                    <div class="w-full bg-blue-200/50 rounded-full h-2.5">
+                                        <div 
+                                            class="bg-blue-600 h-2.5 rounded-full transition-all duration-500" 
+                                            style="width: ${globalProgressPercent}%"
+                                        ></div>
+                                    </div>
+                                    <p class="text-[11px] text-blue-600 mt-1.5 font-semibold text-right">
+                                        ${completedCount} din ${totalCount} capitole rezolvate
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            ${chaptersHtml}
+                        </div>
+
+                        <div class="mt-12 text-center text-sm text-slate-400 border-t pt-6 flex justify-between items-center px-4">
+                            <button 
+                                id="btn-logout"
+                                class="hover:text-blue-600 transition-colors flex items-center gap-1 font-semibold text-slate-500"
+                            >
+                                ${Icons.User} Schimbă elevul (${state.studentName})
+                            </button>
+                            <button 
+                                id="btn-to-teacher-menu"
+                                class="hover:text-slate-600 flex items-center gap-1 transition-colors font-semibold"
+                            >
+                                ${Icons.Lock} Catalog Profesor
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+            `;
+
+            // Atasare evenimente click pe capitole
+            document.querySelectorAll('.chapter-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const chapterKey = card.getAttribute('data-chapter');
+                    state.activeChapter = chapterKey;
+                    state.currentQuestionIndex = 0;
+                    state.selectedAnswers = {};
+                    state.showResults = false;
+                    updateUI();
+                });
+            });
+
+            document.getElementById('btn-logout').addEventListener('click', () => {
+                localStorage.removeItem('mate_student_name');
+                localStorage.removeItem('mate_progress');
+                state.studentName = "";
+                state.hasStarted = false;
+                state.progress = {};
+                updateUI();
+            });
+
+            document.getElementById('btn-to-teacher-menu').addEventListener('click', () => {
+                state.isTeacherMode = true;
+                updateUI();
+            });
+        }
+
+        // --- 3. ECRAN CHESTIONAR ACTIV / REZULTATE ---
+        function renderQuizScreen(container) {
+            const chapterData = QUIZ_DATA[state.activeChapter];
+            
+            if (state.showResults) {
+                // --- SUB-ECRAN REZULTATE CAPITOL ---
+                let correctCount = 0;
+                chapterData.questions.forEach((q, idx) => {
+                    if (state.selectedAnswers[idx] === q.correct) {
+                        correctCount++;
+                    }
+                });
+
+                let questionsSummaryHtml = "";
+                chapterData.questions.map((q, idx) => {
+                    const isCorrect = state.selectedAnswers[idx] === q.correct;
+                    questionsSummaryHtml += `
+                        <div class="p-4 rounded-xl text-left border-2 transition-all ${isCorrect ? 'bg-emerald-50/60 border-emerald-100' : 'bg-rose-50/60 border-rose-100'}">
+                            <p class="font-semibold text-slate-800 mb-2 flex items-start gap-2">
+                                <span class="w-5 h-5 shrink-0 flex items-center justify-center rounded-full text-xs text-white ${isCorrect ? 'bg-emerald-500' : 'bg-rose-500'}">
+                                    ${isCorrect ? '✓' : '✗'}
+                                </span>
+                                <span>${idx + 1}. ${formatText(q.text)}</span>
+                            </p>
+                            <div class="flex flex-col md:flex-row md:items-center justify-between text-sm gap-2 pl-7">
+                                <span>
+                                    Răspunsul tău: <strong class="${isCorrect ? 'text-emerald-700' : 'text-rose-600'}">
+                                        ${formatText(q.options[state.selectedAnswers[idx]])}
+                                    </strong>
+                                </span>
+                                ${!isCorrect ? `
+                                    <span class="text-xs font-semibold bg-white px-2 py-1 rounded text-emerald-700 border border-emerald-100">
+                                        Răspuns Corect: ${formatText(q.options[q.correct])}
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = `
+                    <div class="min-h-screen bg-slate-50 p-4 md:p-8">
+                        <div class="max-w-4xl mx-auto">
+                            <div class="bg-white rounded-3xl shadow-md border border-slate-200 overflow-hidden">
+                                <div class="text-center py-8 p-6">
+                                    <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-emerald-100 text-emerald-600 mb-6">
+                                        ${Icons.Award}
+                                    </div>
+                                    <h3 class="text-3xl font-extrabold text-slate-800 mb-2">Capitol Finalizat!</h3>
+                                    <p class="text-slate-500 mb-6 max-w-md mx-auto">
+                                        Toate răspunsurile tale au fost trimise la profesor în catalogul digital.
+                                    </p>
+                                    
+                                    <div class="my-8 max-w-2xl mx-auto space-y-4">
+                                        <div class="text-left font-bold text-slate-700 text-lg border-b pb-2">Sumarul Răspunsurilor:</div>
+                                        ${questionsSummaryHtml}
+                                    </div>
+
+                                    <button
+                                        id="btn-back-menu-results"
+                                        class="px-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-bold shadow-lg shadow-blue-200 hover:from-blue-700 hover:to-indigo-700 transition-all inline-flex items-center gap-2"
+                                    >
+                                        Înapoi la Capitole
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                document.getElementById('btn-back-menu-results').addEventListener('click', () => {
+                    state.activeChapter = null;
+                    state.showResults = false;
+                    updateUI();
+                });
+
+                return;
+            }
+
+            // --- SUB-ECRAN INTREBARI ACTIVE ---
+            const currentQuestion = chapterData.questions[state.currentQuestionIndex];
+            const currentSelected = state.selectedAnswers[state.currentQuestionIndex];
+
+            let optionsHtml = "";
+            currentQuestion.options.forEach((opt, idx) => {
+                const isSelected = currentSelected === idx;
+                optionsHtml += `
+                    <button
+                        data-option="${idx}"
+                        class="option-btn w-full text-left p-5 rounded-2xl border-2 transition-all duration-200 font-medium ${
+                            isSelected 
+                                ? 'border-blue-500 bg-blue-50 text-blue-800 shadow-sm' 
+                                : 'border-slate-200 hover:border-blue-200 hover:bg-slate-50 text-slate-700'
+                        }"
+                    >
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 text-slate-600 font-bold text-sm">
+                                ${String.fromCharCode(65 + idx)}
+                            </span>
+                            <div class="text-lg flex-1">
+                                ${formatText(opt)}
+                            </div>
+                        </div>
+                    </button>
+                `;
+            });
+
+            container.innerHTML = `
+                <div class="min-h-screen bg-slate-50 p-4 md:p-8">
+                    <div class="max-w-4xl mx-auto">
+                        <button 
+                            id="btn-back-menu-quiz"
+                            class="flex items-center text-slate-500 hover:text-blue-600 mb-6 transition-colors font-semibold gap-1.5"
+                        >
+                            ${Icons.ArrowLeft} Înapoi la capitole
+                        </button>
+
+                        <div class="bg-white rounded-3xl shadow-md border border-slate-200 overflow-hidden">
+                            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 md:p-8 border-b border-blue-100 flex items-center gap-4">
+                                <div class="bg-white p-3 rounded-2xl shadow-sm border border-blue-100">
+                                    ${chapterData.icon}
+                                </div>
+                                <div>
+                                    <h2 class="text-2xl font-bold text-slate-800">${chapterData.title}</h2>
+                                    <p class="text-slate-600 mt-1">${chapterData.description}</p>
+                                </div>
+                            </div>
+
+                            <div class="p-6 md:p-8">
+                                <div class="space-y-8">
+                                    <div class="flex items-center justify-between text-sm font-semibold text-slate-500 mb-2">
+                                        <span>Evaluare: Întrebarea ${state.currentQuestionIndex + 1} din ${chapterData.questions.length}</span>
+                                        <span class="text-blue-600">${Math.round(((state.currentQuestionIndex + 1) / chapterData.questions.length) * 100)}%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-100 rounded-full h-3">
+                                        <div 
+                                            class="bg-gradient-to-r from-blue-500 to-indigo-500 h-3 rounded-full transition-all duration-300" 
+                                            style="width: ${((state.currentQuestionIndex + 1) / chapterData.questions.length) * 100}%"
+                                        ></div>
+                                    </div>
+
+                                    <div class="py-4">
+                                        <div class="text-xl font-bold text-slate-800 mb-8 leading-relaxed">
+                                            ${formatText(currentQuestion.text)}
+                                        </div>
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            ${optionsHtml}
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-between pt-6 border-t border-slate-100">
+                                        <button
+                                            id="btn-prev-question"
+                                            ${state.currentQuestionIndex === 0 ? 'disabled' : ''}
+                                            class="px-6 py-3 rounded-xl font-semibold text-slate-600 disabled:opacity-30 hover:bg-slate-100 transition-colors"
+                                        >
+                                            Înapoi
+                                        </button>
+                                        
+                                        ${state.currentQuestionIndex < chapterData.questions.length - 1 ? `
+                                            <button
+                                                id="btn-next-question"
+                                                ${currentSelected === undefined ? 'disabled' : ''}
+                                                class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md shadow-blue-200 disabled:opacity-50 transition-all flex items-center gap-2"
+                                            >
+                                                Următoarea ${Icons.ChevronRight}
+                                            </button>
+                                        ` : `
+                                            <button
+                                                id="btn-finish-quiz"
+                                                ${currentSelected === undefined ? 'disabled' : ''}
+                                                class="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold shadow-md shadow-emerald-200 disabled:opacity-50 transition-all flex items-center gap-2"
+                                            >
+                                                ${Icons.CheckCircle} Finalizează Capitolul
+                                            </button>
+                                        `}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Evenimente
+            document.getElementById('btn-back-menu-quiz').addEventListener('click', () => {
+                state.activeChapter = null;
+                updateUI();
+            });
+
+            document.querySelectorAll('.option-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const optIdx = parseInt(btn.getAttribute('data-option'));
+                    state.selectedAnswers[state.currentQuestionIndex] = optIdx;
+                    renderQuizScreen(container); // Re-randare rapida pentru selectie
+                });
+            });
+
+            document.getElementById('btn-prev-question').addEventListener('click', () => {
+                if (state.currentQuestionIndex > 0) {
+                    state.currentQuestionIndex--;
+                    updateUI();
+                }
+            });
+
+            const nextBtn = document.getElementById('btn-next-question');
+            if (nextBtn) {
+                nextBtn.addEventListener('click', () => {
+                    state.currentQuestionIndex++;
+                    updateUI();
+                });
+            }
+
+            const finishBtn = document.getElementById('btn-finish-quiz');
+            if (finishBtn) {
+                finishBtn.addEventListener('click', async () => {
+                    // Calcul scor nou
+                    let correctCount = 0;
+                    chapterData.questions.forEach((q, idx) => {
+                        if (state.selectedAnswers[idx] === q.correct) {
+                            correctCount++;
+                        }
+                    });
+
+                    const scorePercentage = Math.round((correctCount / chapterData.questions.length) * 100);
+                    state.progress[state.activeChapter] = scorePercentage;
+                    
+                    // Salvare locală securizată
+                    localStorage.setItem('mate_progress', JSON.stringify(state.progress));
+
+                    // Trimitere sigură în Cloud
+                    if (db && state.studentName) {
+                        const studentDocId = `student_${state.studentName.toLowerCase().replace(/\s+/g, '_')}_${(auth && auth.currentUser) ? auth.currentUser.uid.substring(0, 5) : 'local'}`;
+                        const docRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('student_progress').doc(studentDocId);
+
+                        try {
+                            await docRef.set({
+                                name: state.studentName,
+                                uid: (auth && auth.currentUser) ? auth.currentUser.uid : 'offline_user',
+                                scores: state.progress,
+                                lastUpdated: firebase.firestore.FieldValue.serverTimestamp(),
+                                completedChapters: Object.keys(state.progress).length,
+                                totalChapters: Object.keys(QUIZ_DATA).length
+                            }, { merge: true });
+                        } catch (err) {
+                            console.warn("Eroare trimitere rezultate cloud (Mod Offline Activ):", err);
+                        }
+                    }
+
+                    state.showResults = true;
+                    updateUI();
+                });
+            }
+        }
+
+        // --- 4. CATALOGUL PROFESORULUI (Dashboard) ---
+        function renderTeacherDashboard(container) {
+            container.innerHTML = `
+                <div class="min-h-screen bg-slate-900 p-4 md:p-8 text-slate-100">
+                    <div class="max-w-7xl mx-auto">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+                            <div>
+                                <h1 class="text-3xl font-extrabold flex items-center gap-3 text-white">
+                                    ${Icons.Lock} Catalog Digital • Clasa a VII-a
+                                </h1>
+                                <p class="text-slate-400 mt-2">Urmăriți în timp real progresul, răspunsurile și notele trimise de elevi la finalizarea modulelor.</p>
+                            </div>
+                            <button 
+                                id="btn-close-teacher"
+                                class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold transition-colors flex items-center gap-2 border border-slate-700 self-start md:self-auto"
+                            >
+                                ${Icons.ArrowLeft} Înapoi la Aplicație
+                            </button>
+                        </div>
+
+                        <div class="bg-slate-950 rounded-2xl shadow-xl border border-slate-800 overflow-hidden">
+                            <div id="teacher-table-container" class="p-12 text-center text-slate-400 flex flex-col items-center">
+                                ${Icons.RefreshCw}
+                                <span class="mt-2">Se încarcă catalogul digital...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('btn-close-teacher').addEventListener('click', () => {
+                state.isTeacherMode = false;
+                updateUI();
+            });
+
+            // Conectare live la colecția Firebase pentru a încărca toți elevii
+            if (db) {
+                const progressRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('student_progress');
+                
+                progressRef.onSnapshot((snapshot) => {
+                    const students = [];
+                    snapshot.forEach((doc) => {
+                        students.push({ id: doc.id, ...doc.data() });
+                    });
+
+                    // Sortare după ultima actualizare
+                    students.sort((a, b) => {
+                        const timeA = a.lastUpdated?.toMillis() || 0;
+                        const timeB = b.lastUpdated?.toMillis() || 0;
+                        return timeB - timeA;
+                    });
+
+                    const tableContainer = document.getElementById('teacher-table-container');
+                    if (students.length === 0) {
+                        tableContainer.innerHTML = `
+                            <p class="text-lg font-bold">Nu există încă progres înregistrat de către elevi.</p>
+                            <p class="text-sm text-slate-500 mt-2">Când elevii își vor trimite rezultatele la un capitol, scorurile vor fi afișate aici instantaneu.</p>
+                        `;
+                        return;
+                    }
+
+                    // Generare rânduri tabel
+                    let rowsHtml = "";
+                    students.forEach(student => {
+                        const totalChapters = student.totalChapters || Object.keys(QUIZ_DATA).length;
+                        const completed = student.completedChapters || 0;
+                        const progressPercent = Math.round((completed / totalChapters) * 100);
+
+                        let scoresColumnsHtml = "";
+                        Object.keys(QUIZ_DATA).forEach(key => {
+                            const score = student.scores?.[key];
+                            if (score !== undefined) {
+                                scoresColumnsHtml += `
+                                    <td class="p-5">
+                                        <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold ${
+                                            score >= 70 ? 'bg-emerald-900/30 text-emerald-400 border border-emerald-800/30' : 
+                                            score >= 50 ? 'bg-amber-900/30 text-amber-400 border border-amber-800/30' : 
+                                            'bg-rose-900/30 text-rose-400 border border-rose-800/30'
+                                        }">
+                                            Nota: ${score / 10 === 0 ? 1 : score / 10}
+                                        </span>
+                                    </td>
+                                `;
+                            } else {
+                                scoresColumnsHtml += `<td class="p-5 text-slate-600 text-xs italic">Nerezolvat</td>`;
+                            }
+                        });
+
+                        const dateStr = student.lastUpdated?.toDate() 
+                            ? new Intl.DateTimeFormat('ro-RO', { dateStyle: 'short', timeStyle: 'short'}).format(student.lastUpdated.toDate())
+                            : 'Recent';
+
+                        rowsHtml += `
+                            <tr class="hover:bg-slate-900/40 transition-colors border-b border-slate-800/60">
+                                <td class="p-5 font-bold text-white flex items-center gap-2">
+                                    <div class="w-8 h-8 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center font-bold text-sm">
+                                        ${student.name.charAt(0).toUpperCase()}
+                                    </div>
+                                    ${student.name}
+                                </td>
+                                <td class="p-5">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-full bg-slate-800 rounded-full h-2 max-w-[80px]">
+                                            <div class="h-2 rounded-full ${progressPercent === 100 ? 'bg-emerald-500' : 'bg-blue-500'}" style="width: ${progressPercent}%"></div>
+                                        </div>
+                                        <span class="text-xs text-slate-400 font-bold">${completed}/${totalChapters}</span>
+                                    </div>
+                                </td>
+                                ${scoresColumnsHtml}
+                                <td class="p-5 text-xs text-slate-400">${dateStr}</td>
+                            </tr>
+                        `;
+                    });
+
+                    // Rănduire tabel complet
+                    tableContainer.outerHTML = `
+                        <div class="overflow-x-auto w-full">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-900 border-b border-slate-800">
+                                        <th class="p-5 font-bold text-slate-200">Nume Elev</th>
+                                        <th class="p-5 font-bold text-slate-200">Capitole</th>
+                                        ${Object.keys(QUIZ_DATA).map(key => `
+                                            <th class="p-5 font-semibold text-slate-400 text-xs tracking-wider uppercase max-w-[135px] truncate" title="${QUIZ_DATA[key].title}">
+                                                ${QUIZ_DATA[key].title.substring(3)}
+                                            </th>
+                                        `).join('')}
+                                        <th class="p-5 font-bold text-slate-200">Ultima Rezolvare</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-800/60">
+                                    ${rowsHtml}
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                }, err => {
+                    console.error("Eroare ascultător catalog profesor:", err);
+                });
+            } else {
+                document.getElementById('teacher-table-container').innerHTML = `
+                    <p class="text-rose-400 font-bold">Conexiunea Firebase este indisponibilă.</p>
+                    <p class="text-sm text-slate-500 mt-2">Catalogul online nu poate fi descărcat în modul complet offline de fișier local.</p>
+                `;
+            }
+        }
+
+        // --- FETCH PROGRES DIN CLOUD ---
+        function fetchStudentProgressFromCloud(studentName) {
+            if (!db || !auth) return;
+            const studentDocId = `student_${studentName.toLowerCase().replace(/\s+/g, '_')}_${(auth.currentUser) ? auth.currentUser.uid.substring(0, 5) : 'local'}`;
+            
+            db.collection('artifacts').doc(appId).collection('public').doc('data').collection('student_progress').doc(studentDocId)
+                .get()
+                .then(docSnap => {
+                    if (docSnap.exists) {
+                        const scores = docSnap.data().scores || {};
+                        state.progress = scores;
+                        localStorage.setItem('mate_progress', JSON.stringify(scores));
+                        updateUI();
+                    }
+                })
+                .catch(err => console.warn("Mod offline sau nicio înregistrare anterioară:", err));
+        }
+
+        // --- PORNIRE APLICAȚIE ---
+        updateUI();
+    </script>
+</body>
+</html>
